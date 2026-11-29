@@ -1,5 +1,5 @@
-// চাকায় যে ক্রমে দলগুলো বসবে (আপনার দেওয়া নতুন ক্রম)
-const WHEEL_TEAMS = [
+// চাকার ভেতরে উল্টাপাল্টা/এলোমেলোভাবে দেখানোর জন্য মূল ১৬টি দল
+const BASE_TEAMS = [
   "চার বন্ধু ফুটবল একাদশ",
   "গণপদ্দী ফুটবল একাদশ",
   "সূর্যদী পৌনে তিনানি পাড়া সমাজকল্যাণ ক্লাব",
@@ -18,7 +18,7 @@ const WHEEL_TEAMS = [
   "বিশ্ব বাজার সমাজ কল্যাণ ক্লাব"
 ];
 
-// ড্র ও ব্র্যাকেটে যে ফিক্সড ক্রমে দলগুলো উঠবে (১–৮ গ্রুপ A, ৯–১৬ গ্রুপ B)
+// ড্র এবং ব্র্যাকেটে যে ক্রমে দলগুলো উঠবে (১–৮ গ্রুপ A, ৯–১৬ গ্রুপ B)
 const DRAW_ORDER = [
   "কামারিয়া স্পোর্টিং ক্লাব",
   "পাকুরিয়া বাধাভেদারিয়া ফুটবল একাদশ",
@@ -43,7 +43,20 @@ const cv = document.getElementById('c');
 const x = cv.getContext('2d');
 const S = 800, R = 380;
 
-let rem = WHEEL_TEAMS.map((_, i) => i);
+// চাকার স্লাইসগুলোকে উল্টাপাল্টা ক্রমে সাজানোর ফাংশন (শুধু চাকার ভিজ্যুয়ালের জন্য)
+function shuffleArray(arr) {
+  const copy = [...arr];
+  const buf = new Uint32Array(1);
+  for (let i = copy.length - 1; i > 0; i--) {
+    crypto.getRandomValues(buf);
+    const j = buf[0] % (i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// rem = চাকায় অবশিষ্ট থাকা দলের নামের অ্যারে (উল্টাপাল্টা ক্রমে)
+let rem = shuffleArray(BASE_TEAMS);
 let done = [];
 let ang = 0;
 let busy = false;
@@ -106,7 +119,6 @@ function checkPointerTick() {
   const n = rem.length;
   if (!n) return;
   const s = (2 * Math.PI) / n;
-  // পয়েন্টার উপরে (-Math.PI / 2) অবস্থানে থাকে
   const rel = (((-Math.PI / 2 - ang) % (2 * Math.PI)) + (2 * Math.PI)) % (2 * Math.PI);
   const idx = Math.floor(rel / s) % n;
   if (idx !== lastTickSlice) {
@@ -131,12 +143,13 @@ function draw() {
   x.translate(S / 2, S / 2);
   x.rotate(ang);
 
-  rem.forEach((wheelIdx, i) => {
+  rem.forEach((teamName, i) => {
+    const colorIdx = BASE_TEAMS.indexOf(teamName);
     x.beginPath();
     x.moveTo(0, 0);
     x.arc(0, 0, R, i * s, (i + 1) * s);
     x.closePath();
-    x.fillStyle = COL[wheelIdx % COL.length];
+    x.fillStyle = COL[(colorIdx >= 0 ? colorIdx : i) % COL.length];
     x.fill();
     x.lineWidth = 4;
     x.strokeStyle = '#fff';
@@ -149,7 +162,7 @@ function draw() {
     x.textBaseline = 'middle';
     let fs = Math.min(26, Math.max(15, s * R * 0.3));
     x.font = '700 ' + fs + 'px Hind Siliguri';
-    let t = WHEEL_TEAMS[wheelIdx];
+    let t = teamName;
     while (x.measureText(t).width > R - 95 && fs > 11) {
       fs--;
       x.font = '700 ' + fs + 'px Hind Siliguri';
@@ -206,13 +219,19 @@ function spin() {
   busy = true;
   list();
 
+  // পরবর্তী যে দলটি DRAW_ORDER অনুযায়ী উঠবে
   const nextTeamName = DRAW_ORDER[done.length];
-  const targetWheelIdx = WHEEL_TEAMS.indexOf(nextTeamName);
-  const w = rem.indexOf(targetWheelIdx);
+  // চাকায় (rem অ্যারেতে) ওই দলটি কোন স্লাইসে আছে তা খুঁজে বের করা
+  const w = rem.indexOf(nextTeamName);
+  if (w === -1) {
+    busy = false;
+    return;
+  }
 
   const n = rem.length;
   const s = (2 * Math.PI) / n;
-  const jit = ((done.length % 5) - 2) * (s * 0.08);
+  // তীর ঠিক স্লাইসের মাঝখানে গিয়ে পড়বে (অফসেট সামান্য -0.15 থেকে +0.15 স্লাইসের ভেতর রাখা হয়েছে যাতে স্লাইস বর্ডারে না পড়ে)
+  const jit = ((done.length % 3) - 1) * (s * 0.08);
   const target = -Math.PI / 2 - (w * s + s / 2 + jit);
   const cur = ((ang % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   let d = ((target - cur) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
@@ -233,8 +252,11 @@ function spin() {
     if (p < 1) {
       requestAnimationFrame(f);
     } else {
+      // নির্বাচিত দলটি চাকা থেকে মুছে ফেলা (splice) এবং ড্র লিস্ট ও ব্র্যাকেটে যোগ করা
       rem.splice(w, 1);
       done.push(nextTeamName);
+      // পরবর্তী বাকি দলগুলোর স্লাইস ঠিকভাবে পয়েন্টারের সাথে মিলে যাওয়ার জন্য ang আপডেট
+      ang = 0;
       busy = false;
       list();
       draw();
@@ -258,7 +280,7 @@ document.getElementById('sp').onclick = spin;
 document.getElementById('rs').onclick = () => {
   if (busy) return;
   if (done.length && !confirm('সব ড্র মুছে নতুন করে শুরু করবেন?')) return;
-  rem = WHEEL_TEAMS.map((_, i) => i);
+  rem = shuffleArray(BASE_TEAMS);
   done = [];
   ang = 0;
   lastTickSlice = -1;
