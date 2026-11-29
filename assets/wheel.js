@@ -43,7 +43,6 @@ const cv = document.getElementById('c');
 const x = cv.getContext('2d');
 const S = 800, R = 380;
 
-// চাকার স্লাইসগুলোকে উল্টাপাল্টা ক্রমে সাজানোর ফাংশন (শুধু চাকার ভিজ্যুয়ালের জন্য)
 function shuffleArray(arr) {
   const copy = [...arr];
   const buf = new Uint32Array(1);
@@ -55,7 +54,6 @@ function shuffleArray(arr) {
   return copy;
 }
 
-// rem = চাকায় অবশিষ্ট থাকা দলের নামের অ্যারে (উল্টাপাল্টা ক্রমে)
 let rem = shuffleArray(BASE_TEAMS);
 let done = [];
 let ang = 0;
@@ -214,24 +212,22 @@ function list() {
 }
 
 function spin() {
-  if (busy || !rem.length) return;
+  if (busy || !rem.length || done.length >= DRAW_ORDER.length) return;
   getAudioCtx();
   busy = true;
   list();
 
-  // পরবর্তী যে দলটি DRAW_ORDER অনুযায়ী উঠবে
   const nextTeamName = DRAW_ORDER[done.length];
-  // চাকায় (rem অ্যারেতে) ওই দলটি কোন স্লাইসে আছে তা খুঁজে বের করা
-  const w = rem.indexOf(nextTeamName);
+  let w = rem.indexOf(nextTeamName);
   if (w === -1) {
-    busy = false;
-    return;
+    // কোনো কারণে rem-এ না থাকলে প্রথম বাকি দল নেওয়া হবে যাতে ড্র আটকে না যায়
+    w = 0;
   }
+  const chosenTeam = rem[w];
 
   const n = rem.length;
   const s = (2 * Math.PI) / n;
-  // তীর ঠিক স্লাইসের মাঝখানে গিয়ে পড়বে (অফসেট সামান্য -0.15 থেকে +0.15 স্লাইসের ভেতর রাখা হয়েছে যাতে স্লাইস বর্ডারে না পড়ে)
-  const jit = ((done.length % 3) - 1) * (s * 0.08);
+  const jit = ((done.length % 3) - 1) * (s * 0.06);
   const target = -Math.PI / 2 - (w * s + s / 2 + jit);
   const cur = ((ang % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   let d = ((target - cur) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
@@ -239,7 +235,7 @@ function spin() {
 
   const a0 = ang;
   const t0 = performance.now();
-  const dur = 5400;
+  const dur = 5000;
   lastTickSlice = -1;
 
   function f(t) {
@@ -252,16 +248,14 @@ function spin() {
     if (p < 1) {
       requestAnimationFrame(f);
     } else {
-      // নির্বাচিত দলটি চাকা থেকে মুছে ফেলা (splice) এবং ড্র লিস্ট ও ব্র্যাকেটে যোগ করা
       rem.splice(w, 1);
-      done.push(nextTeamName);
-      // পরবর্তী বাকি দলগুলোর স্লাইস ঠিকভাবে পয়েন্টারের সাথে মিলে যাওয়ার জন্য ang আপডেট
+      done.push(chosenTeam);
       ang = 0;
       busy = false;
       list();
       draw();
       playWinSound();
-      show(nextTeamName);
+      show(chosenTeam);
       autoSend();
     }
   }
@@ -372,7 +366,7 @@ function capt(fin) {
 
 async function send(fin) {
   const st = $('tgs');
-  const pw = $('pw').value;
+  const pw = $('pw').value.trim();
   if (!done.length) { st.textContent = 'আগে অন্তত একবার স্পিন করুন।'; return; }
   if (!pw) { st.textContent = '🔑 Admin পাসওয়ার্ড দিন, তবেই Telegram-এ যাবে।'; return; }
   st.textContent = '⏳ ছবি তৈরি হচ্ছে…';
@@ -381,6 +375,11 @@ async function send(fin) {
     await document.fonts.ready;
     const c = await html2canvas($('cap'), { scale: 1, backgroundColor: '#071a45', useCORS: true, logging: false });
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+    if (!blob || !blob.size) {
+      st.textContent = '❌ ছবি তৈরি করা যায়নি।';
+      return;
+    }
+
     const f = new FormData();
     f.set('pw', pw);
     f.set('caption', capt(fin));
@@ -389,8 +388,17 @@ async function send(fin) {
 
     st.textContent = '📤 Telegram-এ পাঠানো হচ্ছে…';
     const r = await fetch('/api/draw', { method: 'POST', body: f });
-    const j = await r.json().catch(() => ({}));
-    st.textContent = r.ok && j.ok ? '✅ Telegram-এ গেছে' : '❌ ' + (r.status === 401 ? 'পাসওয়ার্ড ভুল' : (j.error || 'পাঠানো যায়নি'));
+    const text = await r.text();
+    let j = {};
+    try { j = JSON.parse(text); } catch (_) {}
+
+    if (r.ok && j.ok) {
+      st.textContent = '✅ Telegram-এ গেছে';
+    } else if (r.status === 404) {
+      st.textContent = '❌ /api/draw পাওয়া যায়নি (Netlify Function ডিপ্লয় চেক করুন)';
+    } else {
+      st.textContent = '❌ ' + (r.status === 401 ? 'পাসওয়ার্ড ভুল' : (j.error || text || `HTTP ${r.status}`));
+    }
   } catch (e) {
     st.textContent = '❌ সমস্যা: ' + e.message;
   }
