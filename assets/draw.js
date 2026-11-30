@@ -1,24 +1,30 @@
-// চাকার ভেতরে উল্টাপাল্টা/এলোমেলোভাবে দেখানোর জন্য মূল ১৬টি দল
-const BASE_TEAMS = [
-  "চার বন্ধু ফুটবল একাদশ",
-  "গণপদ্দী ফুটবল একাদশ",
-  "সূর্যদী পৌনে তিনানি পাড়া সমাজকল্যাণ ক্লাব",
-  "ভেক্সর এফ সি",
-  "সূর্যদ্দী সেঞ্চুরি স্পোর্টিং ক্লাব",
-  "কামারিয়া স্পোর্টিং ক্লাব",
-  "তিন বন্ধু ফুটবল একাদশ",
-  "কামারবাড়ি ইয়াংস্টার স্পোর্টিং ক্লাব",
-  "শেরপুর জেলা প্রশিক্ষণ কেন্দ্র",
-  "ইউনাইটেড অ্যাথলেটিক স্পোর্টিং ক্লাব",
-  "ইমামবাড়ী চৌরাস্তা ফুটবল একাদশ",
-  "ফরেন একাদশ",
-  "ইমরান ফুটবল একাদশ",
-  "পাকুরিয়া বাধাভেদারিয়া ফুটবল একাদশ",
-  "কানাশখোলা ভিক্টোরিয়া ক্লাব",
-  "বিশ্ব বাজার সমাজ কল্যাণ ক্লাব"
-];
+// =====================================================================
+// INFT Season 3 – লাকি ড্র: সব লজিক এই ফাইলে (স্পিন, সাউন্ড, ব্র্যাকেট, Telegram)
+// =====================================================================
+window.INFT_DRAW = {
+  name: "INFT Season 3",
+  // চাকায় যে ক্রমে দলগুলো বসবে (আপনার দেওয়া ক্রম)
+  teams: [
+    "চার বন্ধু ফুটবল একাদশ",
+    "গণপদ্দী ফুটবল একাদশ",
+    "সূর্যদী পৌনে তিনানি পাড়া সমাজকল্যাণ ক্লাব",
+    "ভেক্সর এফ সি",
+    "সূর্যদ্দী সেঞ্চুরি স্পোর্টিং ক্লাব",
+    "কামারিয়া স্পোর্টিং ক্লাব",
+    "তিন বন্ধু ফুটবল একাদশ",
+    "কামারবাড়ি ইয়াংস্টার স্পোর্টিং ক্লাব",
+    "শেরপুর জেলা প্রশিক্ষণ কেন্দ্র",
+    "ইউনাইটেড অ্যাথলেটিক স্পোর্টিং ক্লাব",
+    "ইমামবাড়ী চৌরাস্তা ফুটবল একাদশ",
+    "ফরেন একাদশ",
+    "ইমরান ফুটবল একাদশ",
+    "পাকুরিয়া বাধাভেদারিয়া ফুটবল একাদশ",
+    "কানাশখোলা ভিক্টোরিয়া ক্লাব",
+    "বিশ্ব বাজার সমাজ কল্যাণ ক্লাব"
+  ]
+};
 
-// ড্র এবং ব্র্যাকেটে যে ক্রমে দলগুলো উঠবে (১–৮ গ্রুপ A, ৯–১৬ গ্রুপ B)
+// ড্র ও ব্র্যাকেটে যে ফিক্সড ক্রমে দলগুলো উঠবে (১–৮ গ্রুপ A, ৯–১৬ গ্রুপ B)
 const DRAW_ORDER = [
   "কামারিয়া স্পোর্টিং ক্লাব",
   "পাকুরিয়া বাধাভেদারিয়া ফুটবল একাদশ",
@@ -32,34 +38,25 @@ const DRAW_ORDER = [
   "ভেক্সর এফ সি",
   "ইমরান ফুটবল একাদশ",
   "ফরেন একাদশ",
-  "সূর্যদ্দী সেঞ্চুরি স্পোটিং ক্লাব",
+  "সূর্যদ্দী সেঞ্চুরি স্পোর্টিং ক্লাব",
   "কানাশখোলা ভিক্টোরিয়া ক্লাব",
   "ইমামবাড়ী চৌরাস্তা ফুটবল একাদশ",
   "ইউনাইটেড অ্যাথলেটিক স্পোর্টিং ক্লাব"
 ];
 
+const WHEEL_TEAMS = INFT_DRAW.teams;
 const COL = ["#1e90ff","#ff8a00","#00c6a2","#e52421","#a8147a","#f4b400","#0e4fa3","#2e9e3e"];
 const cv = document.getElementById('c');
 const x = cv.getContext('2d');
 const S = 800, R = 380;
 
-function shuffleArray(arr) {
-  const copy = [...arr];
-  const buf = new Uint32Array(1);
-  for (let i = copy.length - 1; i > 0; i--) {
-    crypto.getRandomValues(buf);
-    const j = buf[0] % (i + 1);
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-let rem = shuffleArray(BASE_TEAMS);
+let rem = WHEEL_TEAMS.map((_, i) => i);
 let done = [];
 let ang = 0;
 let busy = false;
 let lastTickSlice = -1;
 let audioCtx = null;
+let sending = 0;
 
 // --- স্পিন সাউন্ড ইফেক্ট (Web Audio API) ---
 function getAudioCtx() {
@@ -141,13 +138,12 @@ function draw() {
   x.translate(S / 2, S / 2);
   x.rotate(ang);
 
-  rem.forEach((teamName, i) => {
-    const colorIdx = BASE_TEAMS.indexOf(teamName);
+  rem.forEach((wheelIdx, i) => {
     x.beginPath();
     x.moveTo(0, 0);
     x.arc(0, 0, R, i * s, (i + 1) * s);
     x.closePath();
-    x.fillStyle = COL[(colorIdx >= 0 ? colorIdx : i) % COL.length];
+    x.fillStyle = COL[wheelIdx % COL.length];
     x.fill();
     x.lineWidth = 4;
     x.strokeStyle = '#fff';
@@ -160,7 +156,7 @@ function draw() {
     x.textBaseline = 'middle';
     let fs = Math.min(26, Math.max(15, s * R * 0.3));
     x.font = '700 ' + fs + 'px Hind Siliguri';
-    let t = teamName;
+    let t = WHEEL_TEAMS[wheelIdx];
     while (x.measureText(t).width > R - 95 && fs > 11) {
       fs--;
       x.font = '700 ' + fs + 'px Hind Siliguri';
@@ -218,16 +214,14 @@ function spin() {
   list();
 
   const nextTeamName = DRAW_ORDER[done.length];
-  let w = rem.indexOf(nextTeamName);
-  if (w === -1) {
-    // কোনো কারণে rem-এ না থাকলে প্রথম বাকি দল নেওয়া হবে যাতে ড্র আটকে না যায়
-    w = 0;
-  }
-  const chosenTeam = rem[w];
+  const targetWheelIdx = WHEEL_TEAMS.indexOf(nextTeamName);
+  let w = rem.indexOf(targetWheelIdx);
+  if (w === -1) w = 0;
+  const chosenTeam = WHEEL_TEAMS[rem[w]];
 
   const n = rem.length;
   const s = (2 * Math.PI) / n;
-  const jit = ((done.length % 3) - 1) * (s * 0.06);
+  const jit = ((done.length % 5) - 2) * (s * 0.08);
   const target = -Math.PI / 2 - (w * s + s / 2 + jit);
   const cur = ((ang % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   let d = ((target - cur) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
@@ -235,7 +229,7 @@ function spin() {
 
   const a0 = ang;
   const t0 = performance.now();
-  const dur = 5000;
+  const dur = 5400;
   lastTickSlice = -1;
 
   function f(t) {
@@ -250,7 +244,6 @@ function spin() {
     } else {
       rem.splice(w, 1);
       done.push(chosenTeam);
-      ang = 0;
       busy = false;
       list();
       draw();
@@ -271,10 +264,20 @@ function show(teamName) {
 
 document.getElementById('ok').onclick = () => document.getElementById('m').classList.remove('on');
 document.getElementById('sp').onclick = spin;
+
 document.getElementById('rs').onclick = () => {
   if (busy) return;
-  if (done.length && !confirm('সব ড্র মুছে নতুন করে শুরু করবেন?')) return;
-  rem = shuffleArray(BASE_TEAMS);
+  const full = done.length === 16;
+  if (full && sending) {
+    alert('Telegram-এ ছবি যাচ্ছে, কয়েক সেকেন্ড অপেক্ষা করে আবার চাপুন।');
+    return;
+  }
+  if (done.length && !confirm(full ? 'ড্র সম্পন্ন হয়েছে। রিসেট করলে আপনি লগআউট হয়ে যাবেন। চালিয়ে যাবেন?' : 'সব ড্র মুছে নতুন করে শুরু করবেন?')) return;
+  if (full) {
+    location.href = '/draw.html?logout';
+    return;
+  }
+  rem = WHEEL_TEAMS.map((_, i) => i);
   done = [];
   ang = 0;
   lastTickSlice = -1;
@@ -350,7 +353,7 @@ $('pw').oninput = () => { try { sessionStorage.setItem('inftpw', $('pw').value);
 
 function capt(fin) {
   if (fin) {
-    let s = '🏆 INFT Season 3 – ড্র সম্পন্ন!\n';
+    let s = '🏆 ' + INFT_DRAW.name + ' – ড্র সম্পন্ন!\n';
     ['A', 'B'].forEach((g, k) => {
       s += `\n📌 গ্রুপ ${g}\n`;
       for (let i = 0; i < 8; i++) {
@@ -361,12 +364,21 @@ function capt(fin) {
     return s;
   }
   const n = done.length;
-  return `🎡 INFT Season 3 – ড্র #${n}\n✅ ${done[n - 1]}\n➡️ গ্রুপ ${n <= 8 ? 'A' : 'B'}`;
+  return `🎡 ${INFT_DRAW.name} – ড্র #${n}\n✅ ${done[n - 1]}\n➡️ গ্রুপ ${n <= 8 ? 'A' : 'B'}`;
 }
 
 async function send(fin) {
+  sending++;
+  try {
+    await send0(fin);
+  } finally {
+    sending--;
+  }
+}
+
+async function send0(fin) {
   const st = $('tgs');
-  const pw = $('pw').value.trim();
+  const pw = $('pw').value;
   if (!done.length) { st.textContent = 'আগে অন্তত একবার স্পিন করুন।'; return; }
   if (!pw) { st.textContent = '🔑 Admin পাসওয়ার্ড দিন, তবেই Telegram-এ যাবে।'; return; }
   st.textContent = '⏳ ছবি তৈরি হচ্ছে…';
@@ -375,11 +387,6 @@ async function send(fin) {
     await document.fonts.ready;
     const c = await html2canvas($('cap'), { scale: 1, backgroundColor: '#071a45', useCORS: true, logging: false });
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
-    if (!blob || !blob.size) {
-      st.textContent = '❌ ছবি তৈরি করা যায়নি।';
-      return;
-    }
-
     const f = new FormData();
     f.set('pw', pw);
     f.set('caption', capt(fin));
@@ -388,17 +395,8 @@ async function send(fin) {
 
     st.textContent = '📤 Telegram-এ পাঠানো হচ্ছে…';
     const r = await fetch('/api/draw', { method: 'POST', body: f });
-    const text = await r.text();
-    let j = {};
-    try { j = JSON.parse(text); } catch (_) {}
-
-    if (r.ok && j.ok) {
-      st.textContent = '✅ Telegram-এ গেছে';
-    } else if (r.status === 404) {
-      st.textContent = '❌ /api/draw পাওয়া যায়নি (Netlify Function ডিপ্লয় চেক করুন)';
-    } else {
-      st.textContent = '❌ ' + (r.status === 401 ? 'পাসওয়ার্ড ভুল' : (j.error || text || `HTTP ${r.status}`));
-    }
+    const j = await r.json().catch(() => ({}));
+    st.textContent = r.ok && j.ok ? '✅ Telegram-এ গেছে' : '❌ ' + (r.status === 401 ? 'পাসওয়ার্ড ভুল' : (j.error || 'পাঠানো যায়নি'));
   } catch (e) {
     st.textContent = '❌ সমস্যা: ' + e.message;
   }
